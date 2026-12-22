@@ -6,6 +6,7 @@
             [alembic.compile]
             [alembic.patch :refer [defpatch!]]
             [examples.ks-string]
+            [examples.scanned-string]
             [examples.shelves]))
 
 ;; ---------------------------------------------------------------------------
@@ -1327,6 +1328,28 @@
 (deftest ks-string-validates-test
   (testing "ks-string patch produces valid Faust"
     (is (nil? (alembic.compile/validate examples.ks-string/ks-string)))))
+
+;; ---------------------------------------------------------------------------
+;; scanned-string — scanned synthesis 1D coupled ring (Thesis I spike)
+;; ---------------------------------------------------------------------------
+
+(deftest scanned-string-emit-test
+  (let [src (emit-faust examples.scanned-string/scanned-string)]
+    (testing "the coupled ring is one ~ si.bus(N) recursion"
+      (is (str/includes? src "~ si.bus(16)")))
+    (testing "update function takes N previous positions + excitation"
+      (is (str/includes? src "update(p0,")))
+    (testing "ring neighbour coupling present (mass 0 reads mass 15 and 1)"
+      (is (str/includes? src "(p15+p1)")))
+    (testing "two-sample history via the ' operator (x[t-2])"
+      (is (str/includes? src "(p0')")))
+    (testing "scan reads the string at a phasor index (selector-first selectn)"
+      (is (str/includes? src "ba.selectn(16)"))
+      (is (str/includes? src "os.phasor(")))))
+
+(deftest scanned-string-validates-test
+  (testing "scanned-string patch produces valid Faust — the coupled ring compiles"
+    (is (nil? (alembic.compile/validate examples.scanned-string/scanned-string)))))
 
 ;; ---------------------------------------------------------------------------
 ;; :shelf-lo :shelf-hi :peak-eq emit
