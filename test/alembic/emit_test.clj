@@ -1351,6 +1351,19 @@
   (testing "scanned-string patch produces valid Faust — the coupled ring compiles"
     (is (nil? (alembic.compile/validate examples.scanned-string/scanned-string)))))
 
+(deftest scanned-string-generated-and-parametric-test
+  (testing "Thesis I.5 — the ring is GENERATED (faust escape accepts a computed source)"
+    ;; string-faust is a pure generator; the N=8 patch proves a different N also
+    ;; flows through the faust escape and compiles (parametric native primitive).
+    (let [g8 (examples.scanned-string/string-faust 8)]
+      (is (str/includes? g8 "~ si.bus(8)"))
+      (is (str/includes? g8 "ba.selectn(8)"))
+      (is (str/includes? g8 "update(p0,p1,p2,p3,p4,p5,p6,p7,exc)"))
+      (is (str/includes? g8 "(p7+p1)") "mass 0 wraps to mass 7 (circular, N=8)")
+      (is (str/includes? g8 "(p6+p0)") "mass 7 wraps to mass 0 (circular, N=8)"))
+    (is (nil? (alembic.compile/validate examples.scanned-string/scanned-string-8))
+        "generated N=8 ring also compiles through alembic → faust")))
+
 ;; ---------------------------------------------------------------------------
 ;; :shelf-lo :shelf-hi :peak-eq emit
 ;; ---------------------------------------------------------------------------

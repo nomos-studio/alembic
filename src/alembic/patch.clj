@@ -77,11 +77,23 @@
           id)
 
         (= op 'faust)
-        (let [src-str  (first args)
+        (let [src-form (first args)
+              ;; Source may be a string LITERAL or a compile-time EXPRESSION that
+              ;; produces one — e.g. a generator call like (string-faust 16).
+              ;; Non-literals are evaluated here at macro-expansion time (preceding
+              ;; top-level defns are already compiled), so Faust sources can be
+              ;; GENERATED from Clojure as native parametric primitives rather than
+              ;; hand-written inline. See examples.scanned-string.
+              src-str  (if (string? src-form)
+                         src-form
+                         (let [v (eval src-form)]
+                           (if (string? v)
+                             v
+                             (throw (ex-info (str "faust source must be a string "
+                                                  "(literal or a compile-time expression producing one)")
+                                             {:form src-form :evaluated v})))))
               inlet-map (when (and (> (count args) 1) (map? (second args)))
                           (second args))
-              _        (when-not (string? src-str)
-                         (throw (ex-info "faust source must be a string literal" {:got src-str})))
               id       (next-id! counter)
               inlets   (into {} (map (fn [[k v]] [k (walk-expr v state)]) inlet-map))
               node     {:id id :op :faust :rate :sample :source src-str :inputs inlets}]
