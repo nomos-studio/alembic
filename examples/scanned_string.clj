@@ -103,3 +103,29 @@
         pitch (param :pitch)
         out   (faust (string-faust 8) {:exc exc :pitch pitch})]
     (output out)))
+
+;; ---------------------------------------------------------------------------
+;; THESIS II — the SAME call site, backed by a C++ FOREIGN FUNCTION.
+;; ---------------------------------------------------------------------------
+;; The entire N-mass string + scan is `cpp/ffi/scanned_string_ffi.cpp`, called
+;; once per sample via Faust `ffunction` (ssn_tick(exc, pitch, sr) → sample). The
+;; mass-spring state lives in C++, not in a Faust `~` recursion. Same algorithm +
+;; coefficients as the generated-Faust form above, so the two can be spectrally
+;; compared (Thesis II.5 oracle — needs the kernel linked into compile-to-clap).
+;;
+;; FINDINGS: (1) Faust ffunction is scalar/stateless — the kernel holds the N-mass
+;; state as a single global instance (single-voice / non-reentrant); per-instance
+;; multi-voice is a kairos-grid GridModule (the production form). (2) `validate`
+;; (faust -lang cpp) confirms the ffunction-wired Faust compiles, but does NOT
+;; link/run the C++ — the running spectral comparison is Thesis II.5.
+(defpatch! scanned-string-cpp
+  {:params {:pitch {:range [20.0 2000.0] :default 110.0 :unit :hz}}}
+  (let [exc   (audio-in)
+        pitch (param :pitch)
+        out   (faust
+               "ssn_tick(%{exc}, %{pitch}, ma.SR)
+     with {
+       ssn_tick = ffunction(float ssn_tick(float, float, float), \"scanned_string_ffi.h\", \"\");
+     }"
+               {:exc exc :pitch pitch})]
+    (output out)))

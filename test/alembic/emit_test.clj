@@ -1364,6 +1364,15 @@
     (is (nil? (alembic.compile/validate examples.scanned-string/scanned-string-8))
         "generated N=8 ring also compiles through alembic → faust")))
 
+(deftest scanned-string-cpp-foreign-function-test
+  (testing "Thesis II — same call site, C++ foreign function underneath"
+    (let [src (emit-faust examples.scanned-string/scanned-string-cpp)]
+      (is (str/includes? src "ffunction(float ssn_tick") "declares the C++ ffunction")
+      (is (str/includes? src "scanned_string_ffi.h") "includes the kernel header")
+      (is (str/includes? src "ssn_tick(") "calls the foreign function")
+      (is (nil? (alembic.compile/validate examples.scanned-string/scanned-string-cpp))
+          "ffunction-wired patch compiles through alembic → faust (C++ linked at build)"))))
+
 ;; ---------------------------------------------------------------------------
 ;; :shelf-lo :shelf-hi :peak-eq emit
 ;; ---------------------------------------------------------------------------
