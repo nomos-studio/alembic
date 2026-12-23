@@ -7,10 +7,15 @@
 // implementations actually agree.
 //
 // Build + run via run_oracle.sh (needs faust + its arch headers).
-#include "oracle_faust.hpp" // SsnFaust — generated from oracle.dsp (Thesis I.5)
-#include <faust/dsp/dsp.h>
+//
+// Include order matters: the faust base classes (dsp, UI, Meta) must precede
+// the generated class — so keep clang-format from sorting these.
+// clang-format off
 #include <faust/gui/MapUI.h>
 #include <faust/gui/meta.h>
+#include <faust/dsp/dsp.h>
+#include "oracle_faust.hpp" // SsnFaust — generated from oracle.dsp (Thesis I.5)
+// clang-format on
 
 #include <cmath>
 #include <complex>
