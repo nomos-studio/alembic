@@ -60,9 +60,17 @@
   "Generate Faust source for an N-mass scanned-synthesis circular string + scan.
 
   The whole ring is one `update ~ si.bus(N)` recursion; cell i reads its circular
-  neighbours (i-1, i+1) by name and its own two-sample history (p_i, p_i'). A
-  phasor at the scan pitch selects a tap via ba.selectn(N). `%{exc}` and
-  `%{pitch}` are alembic inlet placeholders substituted at emit time.
+  neighbours (i-1, i+1) by name and its own two-sample history (p_i, p_i'). The
+  scan uses an explicit accumulator phasor and a generated unrolled one-hot select
+  `scan(x0..xN-1) = Σ x_i·(idx==i)`. `%{exc}`/`%{pitch}` are alembic inlet
+  placeholders substituted at emit time.
+
+  Scan idiom note: an earlier form used `os.phasor(pitch)` + `ba.selectn(N)`. Both
+  were WRONG and only the Thesis II.5 running oracle caught it (they compiled):
+  `os.phasor` is a 2-arg fn (os.phasor(tablesize, freq)), so `os.phasor(pitch)` is
+  partial-applied and leaves a DANGLING INPUT; and `ba.selectn` does not accept a
+  runtime signal selector. The explicit phasor `(+(pitch/ma.SR):ma.frac)~_` and the
+  unrolled one-hot are verified bit-identical to the C++ kernel (Thesis II).
 
   This is the generated native primitive (the `ao.string` of the scanned-synthesis
   capstone) — parametric in N, portable Faust (Thesis I.5)."
@@ -70,6 +78,8 @@
   ([n {:keys [P1 P2 P3 P4]}]
    (let [ps    (str/join "," (map #(str "p" %) (range n)))
          os-   (str/join "," (map #(str "o" %) (range n)))
+         xs    (str/join "," (map #(str "x" %) (range n)))
+         terms (str/join " + " (map #(str "x" % "*(idx==" % ")") (range n)))
          cell  (fn [i]
                  (let [l     (mod (dec i) n)
                        r     (mod (inc i) n)
@@ -78,9 +88,11 @@
                         " + " (fnum P2) "*(p" l "+p" r ")"
                         " + " (fnum P3) "*(p" i "')" force ";")))
          cells (str/join "\n" (map cell (range n)))]
-     (str "idx, (%{exc} : string) : ba.selectn(" n ")\n"
+     (str "(%{exc} : string) : scan\n"
           "with {\n"
-          "  idx = int(os.phasor(%{pitch}) * " n ");\n"
+          "  phase = (+(%{pitch}/ma.SR) : ma.frac) ~ _;\n"
+          "  idx = int(phase * " n ");\n"
+          "  scan(" xs ") = " terms ";\n"
           "  update(" ps ",exc) = " os- "\n"
           "  with {\n" cells "\n  };\n"
           "  string = update ~ si.bus(" n ");\n"

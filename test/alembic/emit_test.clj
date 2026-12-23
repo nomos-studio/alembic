@@ -1343,9 +1343,12 @@
       (is (str/includes? src "(p15+p1)")))
     (testing "two-sample history via the ' operator (x[t-2])"
       (is (str/includes? src "(p0')")))
-    (testing "scan reads the string at a phasor index (selector-first selectn)"
-      (is (str/includes? src "ba.selectn(16)"))
-      (is (str/includes? src "os.phasor(")))))
+    (testing "scan reads the string at a phasor index (explicit phasor + unrolled one-hot)"
+      (is (str/includes? src "phase = (+(") "explicit accumulator phasor")
+      (is (str/includes? src "scan(x0,") "unrolled scan function")
+      (is (str/includes? src "x0*(idx==0)") "one-hot select term")
+      (is (not (str/includes? src "os.phasor")) "no partial-applied os.phasor")
+      (is (not (str/includes? src "ba.selectn")) "no runtime-selector ba.selectn"))))
 
 (deftest scanned-string-validates-test
   (testing "scanned-string patch produces valid Faust — the coupled ring compiles"
@@ -1357,7 +1360,7 @@
     ;; flows through the faust escape and compiles (parametric native primitive).
     (let [g8 (examples.scanned-string/string-faust 8)]
       (is (str/includes? g8 "~ si.bus(8)"))
-      (is (str/includes? g8 "ba.selectn(8)"))
+      (is (str/includes? g8 "idx = int(phase * 8)") "N=8 scan index")
       (is (str/includes? g8 "update(p0,p1,p2,p3,p4,p5,p6,p7,exc)"))
       (is (str/includes? g8 "(p7+p1)") "mass 0 wraps to mass 7 (circular, N=8)")
       (is (str/includes? g8 "(p6+p0)") "mass 7 wraps to mass 0 (circular, N=8)"))
